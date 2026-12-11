@@ -7,28 +7,30 @@ This is the running source of truth for planned django-permafrost work.
 - Keep release notes in `CHANGELOG.md`; this file tracks work before and after releases.
 - Review priorities when opening a release branch or beginning a new feature.
 
-Last reviewed: 2026-09-21 on `develop` at `4dca14e`.
+Last reviewed: 2026-12-11 on `new/v0.6.0-quality`, based on `develop` at `5338114`.
 
 ## Current Release State
 
-- Published PyPI release: `0.4.1`
-- In-development release: `0.5.0`, introducing the service and optional DRF APIs
-- Remote development baseline: `GitHub/develop` at `4dca14e` after pull request #103
-- Latest permission hardening commit: `b5328eb`, merged into `develop`
-- Local test baseline: 131 passing tests on Python 3.14
+- Published PyPI release: `0.5.0`, uploaded from `master` at `7740d4f`
+- In-development release: `0.6.0`, focused on the built-in UI and admin workflows
+- Development baseline: `5338114` after the built-in UI changes merged in pull request #105
+- Remote release baseline: `GitHub/master` at `7740d4f` after pull request #104
+- Latest permission hardening commit: `b5328eb`, merged into `master` through pull request #104
+- Quality branch verification: 164 passing tests on Python 3.14, with Black, Flake8, and the migration drift check passing
 - Base-install baseline: isolated wheel passes without DRF or drf-spectacular
 - HTTP API baseline: DRF 3.16 through 3.18 tested against representative Django 5.2 through 6.1 combinations
-- Package baseline: wheel and source distribution build successfully and pass `twine check`
+- Quality branch packaging: wheel and source distribution passed `twine check` after a local non-isolated build. Isolated build and compatibility checks are pending CI.
 
 ## P0 - Integrate Current Work
 
 - [x] Merge the API and permission hardening changes into `develop` through pull requests #96 and #97.
 - [x] Merge custom-context hardening and Team isolation documentation into `develop` through pull request #98.
-- [ ] Confirm the develop pull-request workflow passes at both supported compatibility endpoints.
-- [ ] Promote the accumulated unreleased changes through the master compatibility matrix.
-- [ ] Publish `0.5.0` after the API hardening changes and contributor metadata reach `master`.
+- [x] Confirm the develop pull-request workflow passes at both supported compatibility endpoints.
+- [x] Promote the accumulated changes through the master compatibility matrix in pull request #104.
+- [x] Publish `0.5.0` from `master` at `7740d4f` after the API hardening changes and contributor metadata reached `master`.
+- [x] Reconcile the `v0.5.0` Git tag and GitHub Release with the published source; tag commit `3f1e7a6` has the same Git tree as master release commit `7740d4f`.
 
-Completion criteria: the hardening commit is on `master`, all required GitHub Actions pass, the release is present on PyPI, and `CHANGELOG.md` names the released version.
+Completion criteria: the hardening commits are on `master`, all required GitHub Actions pass, the release is present on PyPI, `CHANGELOG.md` names the released version, and the release tag identifies the published source commit.
 
 ## P1 - Authorization And Tenant Safety
 
@@ -81,11 +83,11 @@ Completion criteria: the HTTP API has a documented stability contract and is ind
 
 ## P2 - Built-In UI And Admin
 
-- [ ] Finish role-user list and bulk membership workflows, with pagination for large tenants.
-- [ ] Add user-to-role and permission-to-role lookup workflows if they remain in package scope.
-- [ ] Replace the remaining template TODOs for role search/filtering and long-list behavior with implemented features or remove them from scope.
-- [ ] Review the bundled templates against current Django accessibility and form-rendering practices.
-- [ ] Decide whether Bootstrap-specific form mutation remains part of the reusable package or moves to example/project code.
+- [x] Finish role-user list and bulk membership workflows, with pagination for large tenants.
+- [x] Add context-scoped user-to-role and configured-permission-to-role lookup workflows.
+- [x] Replace the remaining template TODOs for role search/filtering and long-list behavior with implemented features or remove them from scope.
+- [x] Review the bundled templates against current Django accessibility and form-rendering practices.
+- [x] Decide whether Bootstrap-specific form mutation remains part of the reusable package or moves to example/project code.
 
 Completion criteria: the supported UI scope is explicit, tested, accessible, and independent of undocumented frontend assumptions.
 
@@ -93,9 +95,9 @@ Completion criteria: the supported UI scope is explicit, tested, accessible, and
 
 - [ ] Split the large `src/permafrost/tests.py` module into focused model, context, permission, view, form, service, and API test modules.
 - [ ] Convert stale source TODO comments into roadmap items, actionable issues, or completed code and remove obsolete commented-out code.
-- [ ] Add CI enforcement for the quality tools already declared in project extras, or remove tools that the project does not intend to enforce.
+- [x] Add CI enforcement for the quality tools already declared in project extras, or remove tools that the project does not intend to enforce.
 - [ ] Add coverage reporting and establish a practical minimum after the test suite is organized.
-- [ ] Review import-time settings constants so tests and reusable integrations behave predictably under `override_settings`.
+- [x] Review import-time settings constants so tests and reusable integrations behave predictably under `override_settings`.
 - [ ] Correct or deprecate legacy public naming such as the `permcatagories` command without surprising existing users.
 
 Completion criteria: local and CI commands are documented, deterministic, and enforce only tools the project actively maintains.

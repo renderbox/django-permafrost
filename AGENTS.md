@@ -95,6 +95,13 @@ cd develop
 ../venv/bin/python manage.py test permafrost
 ```
 
+Run the enforced source-quality checks from the repository root:
+
+```shell
+venv/bin/python -m black --check .
+venv/bin/python -m flake8 .
+```
+
 For package verification, run from the repository root:
 
 ```shell
