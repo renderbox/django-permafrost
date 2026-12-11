@@ -7,7 +7,21 @@ from django.contrib.auth.backends import (
     RemoteUserBackend,
     AllowAllUsersRemoteUserBackend,
 )
-from .context import get_context_filter, get_default_context_object
+from .context import NoDefaultContext, get_context_filter, get_default_context_object
+
+
+class LoginOnlyModelBackendMixin:
+    """Preserve authentication while leaving permissions to other backends."""
+
+    def get_user_permissions(self, user_obj, obj=None):
+        return set()
+
+    get_group_permissions = get_all_permissions = get_user_permissions
+
+    async def aget_user_permissions(self, user_obj, obj=None):
+        return set()
+
+    aget_group_permissions = aget_all_permissions = aget_user_permissions
 
 
 class GroupSiteModelBackendMixin:
@@ -36,7 +50,10 @@ class GroupSiteModelBackendMixin:
         """
         Adds the configured Permafrost context for filtering Groups.
         """
-        current_context = context or site or get_default_context_object()
+        try:
+            current_context = context or site or get_default_context_object()
+        except NoDefaultContext:
+            return Permission.objects.none()
 
         user_groups_field = get_user_model()._meta.get_field("groups")
         user_groups_query = "group__%s" % user_groups_field.related_query_name()

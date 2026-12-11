@@ -8,6 +8,10 @@ DEFAULT_CONTEXT_MODEL = "sites.Site"
 DEFAULT_CONTEXT_REQUEST_ATTR = "site"
 
 
+class NoDefaultContext(ImproperlyConfigured):
+    pass
+
+
 def get_context_model_label():
     return getattr(settings, "PERMAFROST_CONTEXT_MODEL", DEFAULT_CONTEXT_MODEL)
 
@@ -39,13 +43,13 @@ def get_default_context_object():
         return Site.objects.get_current()
 
     manager = context_model._default_manager
-    try:
-        return manager.get_current()
-    except AttributeError as exc:
-        raise ImproperlyConfigured(
+    get_current = getattr(manager, "get_current", None)
+    if not callable(get_current):
+        raise NoDefaultContext(
             "PERMAFROST_CONTEXT_MODEL must provide a get_current() manager method "
             "or the current context must be passed explicitly."
-        ) from exc
+        )
+    return get_current()
 
 
 def get_request_context_object(request):

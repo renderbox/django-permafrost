@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1 - Unreleased
+
+### Fixed
+
+- Preserved the existing role primary-key type in projects using `BigAutoField`.
+- Kept direct user permissions working when a custom context has no default object. Group permissions still require a context.
+- Extended `permafrost.W002` to warn about unscoped `ModelBackend` subclasses and added a login-only mixin for authentication backends such as allauth.
+
 ## 0.6.0 - 2026-12-11
 
 ### Added
