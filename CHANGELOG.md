@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 - Unreleased
+## 0.6.0 - 2026-12-11
 
 ### Added
 
@@ -16,6 +16,10 @@
 - Made the included development project runnable with secure localhost defaults and correctly parsed `DEBUG` environment values.
 - Made category, default-role, and excluded-role settings resolve dynamically so forms, models, views, and services behave correctly with Django's `override_settings()`.
 - Added Flake8 enforcement to develop and master pull-request workflows and removed unconfigured quality tools from development/test extras.
+
+### Upgrade Notes
+
+- Run `python manage.py migrate` after upgrading to apply migration `0023_dynamic_category_choices`.
 
 ## 0.5.0 - 2026-09-21
 
