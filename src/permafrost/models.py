@@ -27,17 +27,27 @@ logger = logging.getLogger(__name__)
 
 
 ###############
-# CHOICES
-###############
-
-PERMAFROST_DEFAULT_ROLES = getattr(settings, "PERMAFROST_DEFAULT_ROLES", [])
-PERMAFROST_EXCLUDED_ROLES = getattr(settings, "PERMAFROST_EXCLUDED_ROLES", [])
-CATEGORIES = getattr(settings, "PERMAFROST_CATEGORIES", {})
-
-
-###############
 # UTILITIES
 ###############
+
+
+def get_categories():
+    return getattr(settings, "PERMAFROST_CATEGORIES", {})
+
+
+def get_default_role_names():
+    return getattr(settings, "PERMAFROST_DEFAULT_ROLES", [])
+
+
+def get_excluded_role_names():
+    return getattr(settings, "PERMAFROST_EXCLUDED_ROLES", [])
+
+
+# Legacy import aliases. Internal code uses the getters above so Django's
+# override_settings() and test setting changes are observed immediately.
+CATEGORIES = get_categories()
+PERMAFROST_DEFAULT_ROLES = get_default_role_names()
+PERMAFROST_EXCLUDED_ROLES = get_excluded_role_names()
 
 
 def get_current_site(*args, **kwargs):
@@ -65,14 +75,14 @@ def get_permission_objects(natural_keys_list):
 
 
 def get_required_by_category(category):
-    category_data = CATEGORIES.get(category, {})
+    category_data = get_categories().get(category, {})
     if not isinstance(category_data, dict):
         return []
     return get_permission_objects(category_data.get("required", []))
 
 
 def get_optional_by_category(category):
-    category_data = CATEGORIES.get(category, {})
+    category_data = get_categories().get(category, {})
     if not isinstance(category_data, dict):
         return []
     return get_permission_objects(category_data.get("optional", []))
@@ -80,7 +90,7 @@ def get_optional_by_category(category):
 
 def get_all_perms_for_all_categories():
     perms = []
-    for category, category_data in CATEGORIES.items():
+    for category_data in get_categories().values():
         if not isinstance(category_data, dict):
             continue
         optional_perms = category_data.get("optional", [])
@@ -143,7 +153,7 @@ def get_choices():
                 else category_key
             ),
         )
-        for category_key, category_data in CATEGORIES.items()
+        for category_key, category_data in get_categories().items()
     ]
 
 
@@ -174,8 +184,8 @@ class PermafrostRole(models.Model):
         _("Description"), null=True, blank=True, max_length=200
     )
     category = models.CharField(
-        _("Role Type"), max_length=32, choices=get_choices(), blank=False, null=False
-    )  # These should stay fixed to not trigger a potenital migration issue with changing choices
+        _("Role Type"), max_length=32, choices=get_choices, blank=False, null=False
+    )
     site = models.ForeignKey(
         Site,
         on_delete=models.CASCADE,
@@ -264,7 +274,7 @@ class PermafrostRole(models.Model):
         return get_optional_by_category(self.category)
 
     def is_default_role(self):
-        return self.name in PERMAFROST_DEFAULT_ROLES
+        return self.name in get_default_role_names()
 
     def all_perm_ids(self):
         req = [perm.pk for perm in self.required_permissions()]
@@ -405,10 +415,9 @@ class PermafrostRole(models.Model):
         """
         Remove all Django permissions from the group except the required.
         """
-        if CATEGORIES[self.category][
-            "required"
-        ]:  # If there are any required permissions, set them
-            self.group.permissions.set(self.required_permissions())
+        required_permissions = self.required_permissions()
+        if required_permissions:
+            self.group.permissions.set(required_permissions)
         else:  # Otherwise, clear it out completely
             self.group.permissions.clear()
 

@@ -48,12 +48,12 @@ except ImportError:
     SKIP_DRF_TESTS = True
 
 from permafrost.models import (
-    CATEGORIES,
-    PERMAFROST_EXCLUDED_ROLES,
     PermafrostRole,
     bounded_group_name,
     get_all_perms_for_all_categories,
+    get_categories,
     get_current_site,
+    get_excluded_role_names,
 )
 
 
@@ -543,7 +543,7 @@ class PermafrostRoleModelTest(TestCase):
 
         # grab all the permission natural keys from CATEGORIES in settings
         category_perm_keys = []
-        for category, category_data in CATEGORIES.items():
+        for category_data in get_categories().values():
             for optional_perm_data in category_data["optional"]:
                 category_perm_keys.append(optional_perm_data["permission"])
 
@@ -557,6 +557,17 @@ class PermafrostRoleModelTest(TestCase):
         role.delete()
         role = PermafrostRole.objects.get(pk=3)
         self.assertFalse(role.deleted)
+
+    @override_settings(PERMAFROST_DEFAULT_ROLES=["Dynamic Protected Role"])
+    def test_default_role_names_follow_overridden_settings(self):
+        role = PermafrostRole.objects.create(
+            name="Dynamic Protected Role",
+            category="user",
+        )
+
+        role.delete()
+
+        self.assertTrue(PermafrostRole.objects.filter(pk=role.pk).exists())
 
 
 class PermafrostServiceAPITest(TestCase):
@@ -606,6 +617,53 @@ class PermafrostServiceAPITest(TestCase):
         self.assertNotIn(foreign_role, services.list_roles())
         with self.assertRaises(PermafrostRole.DoesNotExist):
             services.get_role(foreign_role.slug)
+
+    @override_settings(PERMAFROST_EXCLUDED_ROLES=["Dynamically Excluded Role"])
+    def test_role_queries_follow_overridden_excluded_roles(self):
+        excluded_role = services.create_role(
+            name="Dynamically Excluded Role",
+            category="user",
+            context_object=self.site_1,
+        )
+
+        self.assertNotIn(
+            excluded_role,
+            services.list_roles(context_object=self.site_1),
+        )
+        self.assertIn(
+            excluded_role,
+            services.list_roles(
+                context_object=self.site_1,
+                include_excluded=True,
+            ),
+        )
+
+    @override_settings(
+        PERMAFROST_CATEGORIES={
+            "temporary": {
+                "label": "Temporary",
+                "level": 10,
+                "required": [],
+                "optional": [],
+            }
+        }
+    )
+    def test_category_services_follow_overridden_settings(self):
+        self.assertEqual(
+            services.list_categories(),
+            [
+                {
+                    "key": "temporary",
+                    "label": "Temporary",
+                    "access_level": 10,
+                    "required": [],
+                    "optional": [],
+                }
+            ],
+        )
+        self.assertEqual(services.validate_category("temporary"), "temporary")
+        with self.assertRaises(ValidationError):
+            services.validate_category("user")
 
     def test_set_role_permissions_rejects_disallowed_permissions(self):
         role = services.create_role(
@@ -1719,12 +1777,18 @@ class PermafrostViewTests(TestCase):
 
         response = self.client.get(uri)
         objects = PermafrostRole.on_site.all()
-        objects = objects.exclude(name__in=PERMAFROST_EXCLUDED_ROLES)
+        objects = objects.exclude(name__in=get_excluded_role_names())
 
         self.assertTrue(len(objects))
 
         for object in objects:
             self.assertContains(response, html.escape(f"{object}"))
+
+    @override_settings(PERMAFROST_EXCLUDED_ROLES=["Test Role"])
+    def test_role_manage_follows_overridden_excluded_roles(self):
+        response = self.client.get(reverse("permafrost:roles-manage"))
+
+        self.assertNotContains(response, self.pf_role.name)
 
     def test_role_manage_filters_roles_by_search_without_crossing_contexts(self):
         matching_role = PermafrostRole.objects.create(
@@ -2336,6 +2400,28 @@ class PermafrostFormClassTests(TestCase):
         self.assertEqual(
             self.create_form.fields["category"].choices[0], ("", "Choose Role Type")
         )
+
+    @override_settings(
+        PERMAFROST_CATEGORIES={
+            "temporary": {
+                "label": "Temporary",
+                "required": [],
+                "optional": [],
+            }
+        }
+    )
+    def test_role_model_and_forms_follow_overridden_categories(self):
+        form = PermafrostRoleCreateForm()
+        role = PermafrostRole.objects.create(
+            name="Temporary Category Role",
+            category="temporary",
+        )
+
+        self.assertEqual(
+            list(form.fields["category"].choices),
+            [("", "Choose Role Type"), ("temporary", "Temporary")],
+        )
+        self.assertEqual(role.get_category_display(), "Temporary")
 
     def test_reusable_forms_do_not_impose_bootstrap_widget_classes(self):
         for form in (

@@ -20,9 +20,11 @@ from .api import services
 from .context import get_default_context_object
 from .models import PermafrostRole, get_choices, get_optional_by_category
 
-CHOICES = [("", _("Choose Role Type"))] + get_choices()
-
 LABELS = {"name": _("Role Name"), "category": _("Role Type")}
+
+
+def get_role_type_choices():
+    return [("", _("Choose Role Type"))] + get_choices()
 
 
 def assemble_optiongroups_for_widget(permissions):
@@ -54,7 +56,7 @@ def assemble_optiongroups_for_widget(permissions):
 class SelectPermafrostRoleTypeForm(ModelForm):
     name = CharField(required=False)
     description = CharField(required=False)
-    category = ChoiceField(choices=CHOICES)
+    category = ChoiceField(choices=())
 
     class Meta:
         model = PermafrostRole
@@ -64,6 +66,10 @@ class SelectPermafrostRoleTypeForm(ModelForm):
             "category",
         )
         labels = LABELS
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["category"].choices = get_role_type_choices()
 
 
 class PermafrostRoleCreateForm(ModelForm):
@@ -85,7 +91,7 @@ class PermafrostRoleCreateForm(ModelForm):
             self.site = self.context_object
         super().__init__(*args, **kwargs)
         self.instance.set_context(self.context_object)
-        self.fields["category"].choices = CHOICES
+        self.fields["category"].choices = get_role_type_choices()
 
         category = self.initial.get("category", self.data.get("category", None))
 
@@ -153,7 +159,9 @@ class PermafrostRoleUpdateForm(PermafrostRoleCreateForm):
         self.fields["category"].disabled = True
         self.fields["category"].required = False
         self.fields["category"].choices = [
-            choice for choice in CHOICES if choice[0] == self.instance.category
+            choice
+            for choice in get_role_type_choices()
+            if choice[0] == self.instance.category
         ]
         self.fields["category"].initial = self.instance.category
         ## limit choices to saved category
