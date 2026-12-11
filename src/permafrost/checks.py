@@ -1,10 +1,14 @@
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.backends import ModelBackend
 from django.contrib.auth.models import Permission
 from django.core.checks import Error, Warning, register
 from django.core.exceptions import FieldDoesNotExist
 from django.db import OperationalError, ProgrammingError
+from django.utils.module_loading import import_string
+
+from .backends import GroupSiteModelBackendMixin, LoginOnlyModelBackendMixin
 
 
 @register()
@@ -23,10 +27,22 @@ def check_permafrost_settings(app_configs, **kwargs):
         )
 
     authentication_backends = getattr(settings, "AUTHENTICATION_BACKENDS", ())
-    if "django.contrib.auth.backends.ModelBackend" in authentication_backends:
+    for path in authentication_backends:
+        try:
+            backend = import_string(path)
+        except ImportError:
+            continue
+        if (
+            not isinstance(backend, type)
+            or not issubclass(backend, ModelBackend)
+            or issubclass(
+                backend, (GroupSiteModelBackendMixin, LoginOnlyModelBackendMixin)
+            )
+        ):
+            continue
         messages.append(
             Warning(
-                "Django's ModelBackend grants Group permissions without a Permafrost context.",
+                f"{path} may grant Group permissions without a Permafrost context.",
                 hint=(
                     "Use a Permafrost authentication backend and request-aware "
                     "permission checks for context-scoped roles. Do not configure "

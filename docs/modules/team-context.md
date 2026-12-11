@@ -59,6 +59,22 @@ unless global Group permissions are intentional. Django combines successful
 answers from every backend, and `ModelBackend` does not know which Team is
 active.
 
+`permafrost.W002` also identifies subclasses that may grant Group
+permissions globally. For allauth, keep its login behavior and let the
+Permafrost backend handle permissions:
+
+```python
+from allauth.account.auth_backends import AuthenticationBackend
+from permafrost.backends import LoginOnlyModelBackendMixin
+
+
+class AllauthLoginBackend(LoginOnlyModelBackendMixin, AuthenticationBackend):
+    pass
+```
+
+List the dotted path to `AllauthLoginBackend` alongside
+`PermafrostModelBackend` in `AUTHENTICATION_BACKENDS`.
+
 ## Trusted Request Context
 
 Resolve the Team from a trusted part of the request, such as a validated URL
@@ -126,10 +142,10 @@ The bundled `PermafrostSiteMixin` and optional DRF API permission class perform
 this request-aware check automatically. Despite its historical name,
 `PermafrostSiteMixin` uses the configured context model and works with Teams.
 
-Plain `user.has_perm()` does not receive the request. Use it only when the
-configured context model's `get_current()` method reliably identifies the
-correct Team. Request-aware checks are the recommended path for applications
-where users can switch Teams.
+Plain `user.has_perm()` does not receive the request. If the context model
+has no `get_current()` manager method, bare checks still honor direct user
+permissions and active superusers, but do not include Group permissions.
+Use request-aware checks for Team role permissions.
 
 ## Scoping Application Objects
 
