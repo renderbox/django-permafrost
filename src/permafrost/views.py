@@ -34,9 +34,9 @@ from .forms import (
     UserRoleLookupForm,
 )
 from .models import (
-    PERMAFROST_EXCLUDED_ROLES,
     PermafrostRole,
     get_all_perms_for_all_categories,
+    get_excluded_role_names,
     get_optional_by_category,
     get_required_by_category,
 )
@@ -283,7 +283,7 @@ class PermafrostRoleListView(
     def get_queryset(self):
         qs = super(PermafrostRoleListView, self).get_queryset()
         # Should be reflected in TC
-        qs = qs.exclude(name__in=PERMAFROST_EXCLUDED_ROLES)
+        qs = qs.exclude(name__in=get_excluded_role_names())
         return self.filter_role_list(qs)
 
     def get_context_data(self, **kwargs):
@@ -356,7 +356,7 @@ class PermafrostRoleDetailView(
     def get_queryset(self):
         qs = super(PermafrostRoleDetailView, self).get_queryset()
         # Should be reflected in TC
-        return qs.exclude(name__in=PERMAFROST_EXCLUDED_ROLES)
+        return qs.exclude(name__in=get_excluded_role_names())
 
 
 # Update Permission Group
@@ -462,7 +462,7 @@ class PermafrostRoleUsersView(
     permission_required_post = ["permafrost.add_user_to_role"]
 
     def get_queryset(self):
-        return super().get_queryset().exclude(name__in=PERMAFROST_EXCLUDED_ROLES)
+        return super().get_queryset().exclude(name__in=get_excluded_role_names())
 
     def get_members(self):
         users = services.list_role_users(self.object)

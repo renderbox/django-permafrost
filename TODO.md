@@ -7,19 +7,19 @@ This is the running source of truth for planned django-permafrost work.
 - Keep release notes in `CHANGELOG.md`; this file tracks work before and after releases.
 - Review priorities when opening a release branch or beginning a new feature.
 
-Last reviewed: 2026-09-21 on `develop` at `68535f6`.
+Last reviewed: 2026-12-11 on `new/v0.6.0-quality`, based on `develop` at `5338114`.
 
 ## Current Release State
 
 - Published PyPI release: `0.5.0`, uploaded from `master` at `7740d4f`
 - In-development release: `0.6.0`, focused on the built-in UI and admin workflows
-- Remote development baseline: `GitHub/develop` at `68535f6` after the release bookkeeping pass
+- Development baseline: `5338114` after the built-in UI changes merged in pull request #105
 - Remote release baseline: `GitHub/master` at `7740d4f` after pull request #104
 - Latest permission hardening commit: `b5328eb`, merged into `master` through pull request #104
-- Local test baseline: 153 passing tests on Python 3.14
+- Quality branch verification: 164 passing tests on Python 3.14, with Black, Flake8, and the migration drift check passing
 - Base-install baseline: isolated wheel passes without DRF or drf-spectacular
 - HTTP API baseline: DRF 3.16 through 3.18 tested against representative Django 5.2 through 6.1 combinations
-- Package baseline: wheel and source distribution build successfully and pass `twine check`
+- Quality branch packaging: wheel and source distribution passed `twine check` after a local non-isolated build. Isolated build and compatibility checks are pending CI.
 
 ## P0 - Integrate Current Work
 
@@ -95,9 +95,9 @@ Completion criteria: the supported UI scope is explicit, tested, accessible, and
 
 - [ ] Split the large `src/permafrost/tests.py` module into focused model, context, permission, view, form, service, and API test modules.
 - [ ] Convert stale source TODO comments into roadmap items, actionable issues, or completed code and remove obsolete commented-out code.
-- [ ] Add CI enforcement for the quality tools already declared in project extras, or remove tools that the project does not intend to enforce.
+- [x] Add CI enforcement for the quality tools already declared in project extras, or remove tools that the project does not intend to enforce.
 - [ ] Add coverage reporting and establish a practical minimum after the test suite is organized.
-- [ ] Review import-time settings constants so tests and reusable integrations behave predictably under `override_settings`.
+- [x] Review import-time settings constants so tests and reusable integrations behave predictably under `override_settings`.
 - [ ] Correct or deprecate legacy public naming such as the `permcatagories` command without surprising existing users.
 
 Completion criteria: local and CI commands are documented, deterministic, and enforce only tools the project actively maintains.

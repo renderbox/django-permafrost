@@ -93,6 +93,13 @@ Permissions are configured with Django permission natural keys:
 
 This avoids coupling configuration to database primary keys.
 
+Category, default-role, and excluded-role values are read when Permafrost
+performs the corresponding operation rather than being frozen when the Python
+module is imported. This keeps Django tests using `override_settings()` and
+other supported settings overrides predictable. `PERMAFROST_CONTEXT_MODEL`
+is different: it remains a startup and schema decision that should not change
+while an application process is running.
+
 ## Context Model
 
 Permafrost roles are scoped to a context object. The default is Django's `Site` model:

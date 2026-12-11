@@ -7,8 +7,6 @@ try:
     from drf_spectacular.utils import extend_schema_field
     from rest_framework import serializers
 except ImportError as exc:
-    from django.core.exceptions import ImproperlyConfigured
-
     raise ImproperlyConfigured(
         "Django REST Framework and drf-spectacular are required to use "
         "permafrost.api.serializers. Install django-permafrost[api] to enable "

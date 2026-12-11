@@ -14,6 +14,8 @@
 - Updated bundled templates with associated form labels and errors, semantic controls, accessible modal and pagination markup, and improved empty states.
 - Removed automatic Bootstrap class mutation from reusable Python forms; Bootstrap-specific presentation is now confined to the optional bundled templates.
 - Made the included development project runnable with secure localhost defaults and correctly parsed `DEBUG` environment values.
+- Made category, default-role, and excluded-role settings resolve dynamically so forms, models, views, and services behave correctly with Django's `override_settings()`.
+- Added Flake8 enforcement to develop and master pull-request workflows and removed unconfigured quality tools from development/test extras.
 
 ## 0.5.0 - 2026-09-21
 

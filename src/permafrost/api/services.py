@@ -14,10 +14,10 @@ from permafrost.context import (
     get_request_context_object,
 )
 from permafrost.models import (
-    CATEGORIES,
-    PERMAFROST_EXCLUDED_ROLES,
     PermafrostRole,
     get_all_perms_for_all_categories,
+    get_categories,
+    get_excluded_role_names,
     get_optional_by_category,
     get_required_by_category,
 )
@@ -47,7 +47,7 @@ def get_role_queryset(
         queryset = queryset.filter(deleted=False)
 
     if not include_excluded:
-        queryset = queryset.exclude(name__in=PERMAFROST_EXCLUDED_ROLES)
+        queryset = queryset.exclude(name__in=get_excluded_role_names())
 
     return queryset
 
@@ -77,7 +77,7 @@ def serialize_permission(permission):
 
 def list_categories():
     categories = []
-    for key, data in CATEGORIES.items():
+    for key, data in get_categories().items():
         categories.append(
             {
                 "key": key,
@@ -97,7 +97,7 @@ def list_categories():
 
 
 def validate_category(category):
-    if category not in CATEGORIES:
+    if category not in get_categories():
         raise ValidationError({"category": "Unknown Permafrost role category."})
     return category
 
