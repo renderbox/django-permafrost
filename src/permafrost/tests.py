@@ -3,6 +3,7 @@ from unittest import skipIf
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.backends import ModelBackend
 from django.contrib.auth.models import Group, Permission
 from django.contrib.sites.models import Site
 from django.core.exceptions import (
@@ -10,6 +11,7 @@ from django.core.exceptions import (
     PermissionDenied,
     ValidationError,
 )
+from django.core.management import call_command
 from django.forms.models import model_to_dict
 from django.test import RequestFactory, TestCase, override_settings
 from django.test.client import Client
@@ -17,7 +19,7 @@ from django.test.utils import captured_stderr
 from django.urls.base import resolve, reverse
 
 from .api import services
-from .backends import PermafrostModelBackend
+from .backends import LoginOnlyModelBackendMixin, PermafrostModelBackend
 from .checks import check_permafrost_settings
 from .forms import (
     PermafrostRoleCreateForm,
@@ -55,6 +57,77 @@ from permafrost.models import (
     get_current_site,
     get_excluded_role_names,
 )
+
+
+class UnscopedBackend(ModelBackend):
+    pass
+
+
+class LoginOnlyBackend(LoginOnlyModelBackendMixin, UnscopedBackend):
+    pass
+
+
+class TeamIntegrationRegressionTests(TestCase):
+    @override_settings(
+        DEFAULT_AUTO_FIELD="django.db.models.BigAutoField",
+        PERMAFROST_CATEGORIES={"custom": {"label": "Custom"}},
+    )
+    def test_installed_role_has_no_migration_drift(self):
+        self.assertEqual(
+            PermafrostRole._meta.app_config.default_auto_field,
+            "django.db.models.AutoField",
+        )
+        call_command(
+            "makemigrations", "permafrost", check=True, dry_run=True, verbosity=0
+        )
+
+    @override_settings(
+        AUTHENTICATION_BACKENDS=[
+            "permafrost.tests.UnscopedBackend",
+            "permafrost.tests.LoginOnlyBackend",
+            "permafrost.backends.PermafrostModelBackend",
+        ]
+    )
+    def test_warning_identifies_only_the_unscoped_backend(self):
+        warnings = [
+            warning
+            for warning in check_permafrost_settings(None)
+            if warning.id == "permafrost.W002"
+        ]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("permafrost.tests.UnscopedBackend", warnings[0].msg)
+
+    @override_settings(
+        PERMAFROST_CONTEXT_MODEL="auth.Group",
+        AUTHENTICATION_BACKENDS=["permafrost.backends.PermafrostModelBackend"],
+    )
+    def test_bare_permissions_without_a_default_context(self):
+        user = get_user_model().objects.create(username="no-default-context")
+        direct = Permission.objects.get(
+            content_type__app_label="auth", codename="add_group"
+        )
+        scoped = Permission.objects.get(
+            content_type__app_label="auth", codename="change_group"
+        )
+        context, other = Group.objects.bulk_create([Group(name="A"), Group(name="B")])
+        role = services.create_role(
+            name="Scoped", category="staff", context_object=context
+        )
+        role.group.permissions.add(scoped)
+        role.users_add(user)
+        user.user_permissions.add(direct)
+
+        self.assertTrue(user.has_perm("auth.add_group"))
+        self.assertFalse(user.has_perm("auth.change_group"))
+        backend = PermafrostModelBackend()
+        self.assertIn(
+            "auth.change_group", backend.get_group_permissions(user, context=context)
+        )
+        self.assertNotIn(
+            "auth.change_group", backend.get_group_permissions(user, context=other)
+        )
+        user.is_superuser = True
+        self.assertTrue(user.has_perm("auth.change_group"))
 
 
 class PermafrostRoleModelTest(TestCase):
