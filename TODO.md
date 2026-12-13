@@ -83,7 +83,7 @@ Completion criteria: the HTTP API has a documented stability contract and is ind
 
 ## P2 - Built-In UI And Admin
 
-- [ ] For 0.7.0, enforce optional category-scoped role assignment and removal in services, the HTTP API, bundled views, and Django admin.
+- [x] For 0.7.0, enforce optional category-scoped role assignment and removal in services, the HTTP API, bundled views, and Django admin.
 
 - [x] Finish role-user list and bulk membership workflows, with pagination for large tenants.
 - [x] Add context-scoped user-to-role and configured-permission-to-role lookup workflows.

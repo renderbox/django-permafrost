@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.contrib.auth.models import Permission
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import redirect, render
@@ -40,7 +40,7 @@ from .models import (
     get_optional_by_category,
     get_required_by_category,
 )
-from .permissions import has_all_permissions
+from .permissions import can_assign_role, has_all_permissions
 
 # --------------
 # UTILITIES
@@ -306,6 +306,9 @@ class PermafrostRoleManageView(PermafrostRoleListView):
             visible_permission_ids = landing_role.all_perm_ids()
 
             context["object"] = landing_role
+            context["can_manage_members"] = can_assign_role(
+                self.request.user, landing_role
+            )
 
             context["permissions"] = (
                 landing_role.permissions()
@@ -348,6 +351,7 @@ class PermafrostRoleDetailView(
         self.add_role_list_context(context)
 
         role = context["object"]
+        context["can_manage_members"] = can_assign_role(self.request.user, role)
         context["permissions"] = (
             role.permissions().all().order_by("content_type").distinct()
         )
@@ -492,9 +496,7 @@ class PermafrostRoleUsersView(
                 "paginator": paginator,
                 "is_paginated": page_obj.has_other_pages(),
                 "query": self.request.GET.get("q", "").strip(),
-                "can_manage_members": has_all_permissions(
-                    self.request, ["permafrost.add_user_to_role"]
-                ),
+                "can_manage_members": can_assign_role(self.request.user, self.object),
             }
         )
         context.setdefault("add_form", RoleMembershipAddForm())
@@ -504,6 +506,8 @@ class PermafrostRoleUsersView(
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
         action = request.POST.get("action")
+        if not can_assign_role(request.user, self.object):
+            raise PermissionDenied("You cannot change membership of this role.")
         add_form = RoleMembershipAddForm()
         remove_form = RoleMembershipRemoveForm(role=self.object)
 
@@ -511,7 +515,7 @@ class PermafrostRoleUsersView(
             add_form = RoleMembershipAddForm(request.POST)
             if add_form.is_valid():
                 users = add_form.users
-                services.add_role_users(self.object, users)
+                services.add_role_users(self.object, users, actor=request.user)
                 messages.success(
                     request,
                     ngettext(
@@ -526,7 +530,7 @@ class PermafrostRoleUsersView(
             remove_form = RoleMembershipRemoveForm(request.POST, role=self.object)
             if remove_form.is_valid():
                 users = list(remove_form.cleaned_data["users"])
-                services.remove_role_users(self.object, users)
+                services.remove_role_users(self.object, users, actor=request.user)
                 messages.success(
                     request,
                     ngettext(

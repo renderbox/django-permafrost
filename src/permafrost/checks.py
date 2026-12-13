@@ -168,6 +168,22 @@ def check_permafrost_settings(app_configs, **kwargs):
             )
             continue
 
+        if "can_assign" in category_data:
+            targets = category_data["can_assign"]
+            if targets != "__all__" and (
+                not isinstance(targets, (list, tuple))
+                or any(
+                    not isinstance(target, str) or target not in categories
+                    for target in targets
+                )
+            ):
+                messages.append(
+                    Error(
+                        f"PERMAFROST_CATEGORIES[{category_key!r}]['can_assign'] must be '__all__' or a list of configured category keys.",
+                        id="permafrost.E018",
+                    )
+                )
+
         if not category_data.get("label"):
             messages.append(
                 Error(
