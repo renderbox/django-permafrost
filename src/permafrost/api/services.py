@@ -4,6 +4,7 @@ from django.contrib.auth.models import Permission
 from django.core.exceptions import (
     FieldDoesNotExist,
     ImproperlyConfigured,
+    PermissionDenied,
     ValidationError,
 )
 from django.db import transaction
@@ -21,6 +22,7 @@ from permafrost.models import (
     get_optional_by_category,
     get_required_by_category,
 )
+from permafrost.permissions import can_assign_role
 
 
 def get_context_object(request=None, context_object=None):
@@ -298,13 +300,17 @@ def get_users_from_identifiers(user_identifiers):
 
 
 @transaction.atomic
-def add_role_users(role, users):
+def add_role_users(role, users, *, actor=None):
+    if actor is not None and not can_assign_role(actor, role):
+        raise PermissionDenied("You cannot change membership of this role.")
     role.users_add(*users)
     return role
 
 
 @transaction.atomic
-def remove_role_users(role, users):
+def remove_role_users(role, users, *, actor=None):
+    if actor is not None and not can_assign_role(actor, role):
+        raise PermissionDenied("You cannot change membership of this role.")
     role.users_remove(*users)
     return role
 

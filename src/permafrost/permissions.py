@@ -5,6 +5,46 @@ This is a permission class that will only work for Django Rest Framework.
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from .context import get_context_filter, get_request_context_object
+from .models import PermafrostRole, get_categories
+
+
+def can_assign_role(actor, role, context=None):
+    """Check whether an actor can change membership of a role in its context."""
+    if not actor.is_authenticated or not actor.is_active:
+        return False
+    context = context if context is not None else role.get_context_object()
+    if context is None or context.pk is None:
+        return False
+    scope = get_context_filter(context)
+    if any(getattr(role, field) != value for field, value in scope.items()):
+        return False
+    if actor.is_superuser:
+        return True
+
+    categories = get_categories()
+    rules = {
+        key: data["can_assign"]
+        for key, data in categories.items()
+        if isinstance(data, dict) and "can_assign" in data
+    }
+    actor_roles = PermafrostRole.objects.filter(group__in=actor.groups.all(), **scope)
+    if rules:
+        actor_roles = actor_roles.filter(deleted=False)
+    if not actor_roles.filter(
+        group__permissions__content_type__app_label="permafrost",
+        group__permissions__codename="add_user_to_role",
+    ).exists():
+        return False
+    if not rules:
+        return True
+    for category in actor_roles.values_list("category", flat=True).distinct():
+        targets = rules.get(category)
+        if targets == "__all__" or (
+            isinstance(targets, (list, tuple)) and role.category in targets
+        ):
+            return True
+    return False
+
 
 try:
     from rest_framework.permissions import BasePermission

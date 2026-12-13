@@ -147,6 +147,27 @@ has no `get_current()` manager method, bare checks still honor direct user
 permissions and active superusers, but do not include Group permissions.
 Use request-aware checks for Team role permissions.
 
+## Delegating Role Membership
+
+Add `can_assign` to category definitions to restrict who can add and remove
+role members. For example, set `"can_assign": "__all__"` on `owner` and
+`"can_assign": ["producer", "editor", "viewer"]` on `admin`. Category
+keys in the list must exist. Once any category defines a rule, categories
+omitting it grant no assignment authority. The actor must also hold
+`permafrost.add_user_to_role` through a role in the target team. Active
+superusers may manage any category.
+
+The bundled membership page, HTTP API, and Permafrost role admin enforce
+the same rule. Use `permafrost.permissions.can_assign_role(actor, role)`
+to filter custom role pickers and pass `actor=request.user` to
+`services.add_role_users` and `services.remove_role_users`. Calls without
+an actor are trusted operations. With no category rules, the existing
+team-scoped membership permission is sufficient.
+
+Raw Django User and Group administration and direct Group writes remain
+trusted operations. Restrict those paths to administrators who are allowed
+to manage membership outside the Permafrost policy.
+
 ## Scoping Application Objects
 
 A permission check establishes what the user may do in the active Team. The

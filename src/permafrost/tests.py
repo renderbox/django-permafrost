@@ -31,7 +31,7 @@ from .forms import (
     SelectPermafrostRoleTypeForm,
     UserRoleLookupForm,
 )
-from .permissions import has_all_permissions
+from .permissions import can_assign_role, has_all_permissions
 from .views import (
     PermafrostRoleCreateView,
     PermafrostRoleListView,
@@ -128,6 +128,146 @@ class TeamIntegrationRegressionTests(TestCase):
         )
         user.is_superuser = True
         self.assertTrue(user.has_perm("auth.change_group"))
+
+
+ASSIGN_PERMISSION = {
+    "label": "Manage role members",
+    "permission": ("add_user_to_role", "permafrost", "permafrostrole"),
+}
+ASSIGNMENT_CATEGORIES = {
+    "owner": {
+        "label": "Owner",
+        "required": [ASSIGN_PERMISSION],
+        "can_assign": "__all__",
+    },
+    "admin": {
+        "label": "Admin",
+        "required": [ASSIGN_PERMISSION],
+        "can_assign": ["producer", "editor", "viewer"],
+    },
+    **{name: {"label": name.title()} for name in ("producer", "editor", "viewer")},
+}
+
+
+@override_settings(PERMAFROST_CATEGORIES=ASSIGNMENT_CATEGORIES)
+class RoleAssignmentPolicyTests(TestCase):
+    fixtures = ["unit_test"]
+
+    def setUp(self):
+        self.site = Site.objects.get(pk=1)
+        self.roles = {
+            category: services.create_role(
+                name=category, category=category, context_object=self.site
+            )
+            for category in ASSIGNMENT_CATEGORIES
+        }
+        users = get_user_model().objects
+        self.owner = users.create(username="assign-owner")
+        self.admin = users.create(username="assign-admin", is_staff=True)
+        self.target = users.create(username="assign-target")
+        self.superuser = users.create(username="assign-super", is_superuser=True)
+        services.add_role_users(self.roles["owner"], [self.owner])
+        services.add_role_users(self.roles["admin"], [self.admin])
+
+    def test_service_add_and_remove_follow_the_category_policy(self):
+        for category, role in self.roles.items():
+            with self.subTest(category=category):
+                for actor in (self.owner, self.superuser):
+                    services.add_role_users(role, [self.target], actor=actor)
+                    services.remove_role_users(role, [self.target], actor=actor)
+                if category in ("owner", "admin"):
+                    for operation in (
+                        services.add_role_users,
+                        services.remove_role_users,
+                    ):
+                        with self.assertRaises(PermissionDenied):
+                            operation(role, [self.target], actor=self.admin)
+                else:
+                    services.add_role_users(role, [self.target], actor=self.admin)
+                    services.remove_role_users(role, [self.target], actor=self.admin)
+                self.assertFalse(can_assign_role(self.target, role))
+                self.assertNotIn(self.target, services.list_role_users(role))
+
+    def test_owner_cannot_assign_outside_their_context(self):
+        role = services.create_role(
+            name="Other", category="viewer", context_object=Site.objects.get(pk=2)
+        )
+        self.assertFalse(can_assign_role(self.owner, role))
+        self.assertFalse(can_assign_role(self.owner, role, context=self.site))
+
+    def test_without_rules_the_existing_permission_is_sufficient(self):
+        categories = {
+            key: {
+                field: value for field, value in data.items() if field != "can_assign"
+            }
+            for key, data in ASSIGNMENT_CATEGORIES.items()
+        }
+        with override_settings(PERMAFROST_CATEGORIES=categories):
+            self.assertTrue(can_assign_role(self.admin, self.roles["owner"]))
+
+    @skipIf(SKIP_DRF_TESTS, "HTTP API extras are not installed")
+    def test_api_refuses_restricted_add_and_remove(self):
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        url = f"/api/permafrost/v1/roles/{self.roles['owner'].slug}/users/"
+        payload = {"user_ids": [self.target.pk]}
+        self.assertEqual(client.post(url, payload, format="json").status_code, 403)
+        self.assertEqual(client.delete(url, payload, format="json").status_code, 403)
+        self.assertEqual(client.delete(f"{url}{self.target.pk}/").status_code, 403)
+        allowed_url = f"/api/permafrost/v1/roles/{self.roles['viewer'].slug}/users/"
+        self.assertEqual(
+            client.post(allowed_url, payload, format="json").status_code, 200
+        )
+        self.assertEqual(
+            client.delete(allowed_url, payload, format="json").status_code, 204
+        )
+
+    def test_admin_form_offers_controls_only_for_assignable_roles(self):
+        from django.contrib.admin import AdminSite
+        from .admin import PermafrostRoleAdmin
+
+        admin = PermafrostRoleAdmin(PermafrostRole, AdminSite())
+        request = RequestFactory().get("/")
+        request.user = self.admin
+        self.assertNotIn(
+            "add_members", admin.get_form(request, self.roles["owner"]).base_fields
+        )
+        self.assertIn(
+            "add_members", admin.get_form(request, self.roles["viewer"]).base_fields
+        )
+
+        role = self.roles["viewer"]
+        form_class = admin.get_form(request, role)
+        for field, is_member in (("add_members", True), ("remove_members", False)):
+            form = form_class(
+                data={"name": role.name, field: [self.target.pk]}, instance=role
+            )
+            self.assertTrue(form.is_valid(), form.errors)
+            form.save(commit=False)
+            admin.save_related(request, form, [], change=True)
+            self.assertEqual(self.target in services.list_role_users(role), is_member)
+
+    def test_membership_page_rejects_forged_add_and_remove(self):
+        role = self.roles["owner"]
+        services.add_role_users(role, [self.target])
+        self.client.force_login(self.admin)
+        url = reverse("permafrost:role-users", kwargs={"slug": role.slug})
+        for payload in (
+            {"action": "add", "identifiers": str(self.admin.pk)},
+            {"action": "remove", "users": [self.target.pk]},
+        ):
+            self.assertEqual(self.client.post(url, payload).status_code, 403)
+        self.assertIn(self.target, services.list_role_users(role))
+        self.assertNotIn(self.admin, services.list_role_users(role))
+
+    @override_settings(
+        PERMAFROST_CATEGORIES={"owner": {"label": "Owner", "can_assign": ["missing"]}}
+    )
+    def test_system_check_rejects_unknown_category_keys(self):
+        self.assertIn(
+            "permafrost.E018",
+            {message.id for message in check_permafrost_settings(None)},
+        )
 
 
 class PermafrostRoleModelTest(TestCase):
