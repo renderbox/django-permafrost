@@ -332,7 +332,7 @@ class PermafrostRoleViewSet(viewsets.ModelViewSet):
         serializer = RoleUsersWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         users = self._get_membership_users(serializer.validated_data)
-        services.add_role_users(role, users)
+        services.add_role_users(role, users, actor=request.user)
         return Response(PermafrostRoleSerializer(role).data)
 
     @extend_schema(
@@ -352,7 +352,7 @@ class PermafrostRoleViewSet(viewsets.ModelViewSet):
         serializer = RoleUsersWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         users = self._get_membership_users(serializer.validated_data)
-        services.remove_role_users(role, users)
+        services.remove_role_users(role, users, actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @staticmethod
@@ -378,5 +378,5 @@ class PermafrostRoleViewSet(viewsets.ModelViewSet):
     def remove_user(self, request, slug=None, user_id=None):
         role = self.get_object()
         user = get_object_or_404(get_user_model(), pk=user_id)
-        services.remove_role_users(role, [user])
+        services.remove_role_users(role, [user], actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)

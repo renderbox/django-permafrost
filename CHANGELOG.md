@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 - Unreleased
+
+### Added
+
+- Added optional category-based authorization for adding and removing role members through Permafrost services, API, views, and role admin.
+
 ## 0.6.1 - 2026-12-11
 
 ### Fixed

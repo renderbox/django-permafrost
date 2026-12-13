@@ -2,9 +2,13 @@
 # import json
 
 from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django import forms
 from django.shortcuts import render
 
-from .models import PermafrostRole  # , PermafrostCategory
+from .api import services
+from .models import PermafrostRole, get_categories
+from .permissions import can_assign_role
 
 ################
 # ADMIN ACTIONS
@@ -120,12 +124,61 @@ create_missing_groups.short_description = "Create a Django Group if missing"
 ###############
 
 
+class RoleAdminForm(forms.ModelForm):
+    add_members = forms.ModelMultipleChoiceField(
+        queryset=get_user_model().objects.none(), required=False
+    )
+    remove_members = forms.ModelMultipleChoiceField(
+        queryset=get_user_model().objects.none(), required=False
+    )
+
+    class Meta:
+        model = PermafrostRole
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "add_members" in self.fields:
+            self.fields["add_members"].queryset = get_user_model().objects.exclude(
+                groups=self.instance.group_id
+            )
+            self.fields["remove_members"].queryset = services.list_role_users(
+                self.instance
+            )
+
+
 class PermafrostRoleAdmin(admin.ModelAdmin):
+    form = RoleAdminForm
     readonly_fields = ("slug",)
     list_display = ("name", "category", "group", "context_object", "deleted")
     list_filter = ("category", "deleted", "locked")
     ordering = ("name",)
     actions = [create_missing_groups, perms_to_code]
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if obj is None or not can_assign_role(request.user, obj):
+            form.base_fields.pop("add_members", None)
+            form.base_fields.pop("remove_members", None)
+        return form
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        if not request.user.is_superuser and any(
+            isinstance(data, dict) and "can_assign" in data
+            for data in get_categories().values()
+        ):
+            fields = (*fields, "group", "site")
+            if obj is not None:
+                fields = (*fields, "category")
+        return fields
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        if users := form.cleaned_data.get("remove_members"):
+            services.remove_role_users(form.instance, users, actor=request.user)
+        if users := form.cleaned_data.get("add_members"):
+            services.add_role_users(form.instance, users, actor=request.user)
 
     @admin.display(description="Context")
     def context_object(self, obj):
